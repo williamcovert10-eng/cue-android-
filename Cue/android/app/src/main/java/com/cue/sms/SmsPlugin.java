@@ -8,13 +8,13 @@ import android.os.Build;
 import android.telephony.SmsManager;
 import android.telephony.SubscriptionManager;
 
-import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -44,7 +44,7 @@ public class SmsPlugin extends Plugin {
         SmsReceiver.bindPlugin(this);
     }
 
-    @com.getcapacitor.annotation.PluginMethod
+    @PluginMethod
     public void status(PluginCall call) {
         JSObject result = new JSObject();
         result.put("defaultSmsApp", isDefaultSmsApp());
@@ -52,7 +52,7 @@ public class SmsPlugin extends Plugin {
         call.resolve(result);
     }
 
-    @com.getcapacitor.annotation.PluginMethod
+    @PluginMethod
     public void requestPermissions(PluginCall call) {
         if (hasSmsPermissions()) {
             status(call);
@@ -66,7 +66,7 @@ public class SmsPlugin extends Plugin {
         status(call);
     }
 
-    @com.getcapacitor.annotation.PluginMethod
+    @PluginMethod
     public void requestDefaultSmsApp(PluginCall call) {
         if (isDefaultSmsApp()) {
             status(call);
@@ -85,13 +85,12 @@ public class SmsPlugin extends Plugin {
         startActivityForResult(call, intent, "defaultSmsResult");
     }
 
-    @com.getcapacitor.annotation.PluginMethod
     @ActivityCallback
     public void defaultSmsResult(PluginCall call, android.content.Intent data) {
         status(call);
     }
 
-    @com.getcapacitor.annotation.PluginMethod
+    @PluginMethod
     public void sendText(PluginCall call) {
         String address = call.getString("address", "").trim();
         String body = call.getString("body", "").trim();
@@ -120,7 +119,7 @@ public class SmsPlugin extends Plugin {
         }
     }
 
-    @com.getcapacitor.annotation.PluginMethod
+    @PluginMethod
     public void getInbox(PluginCall call) {
         // The receiver persists each inbound SMS for bridge delivery.
         JSArray messages = SmsReceiver.takeInboxMessages(getContext());
