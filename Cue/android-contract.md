@@ -1,28 +1,16 @@
-# Cue Android SMS integration — implementation contract
+# Cue Android SMS integration
 
-This folder describes the native Android work required to turn Cue's existing interface into a real SMS app. The web interface must not claim to receive/send carrier SMS until this layer exists and has passed device tests.
+## Current behavior
 
-## Required native capabilities
+Cue is an Android SMS companion, not a replacement default messaging app. After the user grants `RECEIVE_SMS` and `SEND_SMS`, it can receive SMS text messages and send a selected reply through `SmsManager`. Incoming messages are de-duplicated and held in a local queue for the Cue interface. If the user makes Cue the default SMS app through Android settings, SMS delivery is also written to the system SMS provider.
 
-1. Register Cue as an eligible default SMS application and request the Android SMS role through `RoleManager` where supported.
-2. Implement the required SMS intent filters and `SMS_DELIVER` receiver; persist inbound messages and thread/contact associations using Android's telephony provider contract.
-3. Implement outbound SMS through `SmsManager`, with permission/role checks and delivery/error reporting.
-4. Handle multipart SMS, subscription selection on dual-SIM devices, delivery status, and provider synchronization.
-5. Provide a native bridge to the existing Cue UI for inbox updates and approved send requests. Validate every bridge request; never accept arbitrary destinations or silently bypass approval settings.
-6. Request only necessary runtime permissions and explain why they are needed. Respect Android restrictions and Play policy.
+Keep the phone's existing Messages app as default. Cue does not support MMS, does not request the SMS role from the app, and has not been tested with a carrier on a physical device. SMS sending is user-initiated; inbound messages do not trigger automatic replies.
 
-## Required behavior
+## Requirements before a default-SMS release
 
-- Master Auto switch is OFF until the user enables it.
-- AI/semantic matches are approval-required by default.
-- Per-contact/per-rule auto-send is an explicit opt-in, visibly marked in the UI.
-- A blocked contact never receives an automated reply.
-- Quiet hours suppress automatic sends.
-- Deduplicate inbound message IDs so repeated broadcasts cannot trigger repeated replies.
-- Apply cooldowns and loop protection; do not reply to Cue's own outgoing messages, short codes, service numbers, or likely automated spam.
-- If confidence is low, no saved reply fits, context is missing, or a sensitive fact would need to be inferred, hold for manual review.
-- Store the minimum conversation history needed for contextual matching; provide controls to clear it.
+1. Implement MMS receive/send and the required Android default-SMS role components.
+2. Complete SMS provider synchronization, including outgoing status, delivery reports, and per-subscription handling on dual-SIM devices.
+3. Keep all sending behind explicit user approval until per-contact opt-in, quiet hours, block lists, cooldowns, and loop prevention are implemented and tested.
+4. Verify permission prompts and carrier behavior on supported Android devices, then produce a production-signed release.
 
-## Important limitation
-
-A complete default SMS app is more than a `BroadcastReceiver` and `SmsManager` call. Android expects the app to correctly participate in SMS/MMS delivery, storage, and user-facing messaging workflows. This scaffold is intentionally a specification, not a claim that those native requirements are already implemented.
+Do not describe Cue as a complete default SMS app or enable unattended replies until these requirements and device tests pass.

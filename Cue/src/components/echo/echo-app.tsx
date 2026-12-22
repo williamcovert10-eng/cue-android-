@@ -21,15 +21,24 @@ const TABS: { id: Tab; label: string; icon: typeof Inbox }[] = [
 function AutoToggle() {
   const autoOn = useEcho((state) => state.autoOn);
   const setAutoOn = useEcho((state) => state.setAutoOn);
+  const [permissionError, setPermissionError] = useState(false);
   async function changeAuto(on: boolean) {
+    setPermissionError(false);
     if (on) {
-      const { isNativeSmsApp, getSmsStatus, requestSmsPermissions, requestDefaultSmsApp } =
-        await import("@/lib/native-sms");
-      if (isNativeSmsApp()) {
-        let status = await getSmsStatus();
-        if (!status?.permissions) status = await requestSmsPermissions();
-        if (!status?.defaultSmsApp) status = await requestDefaultSmsApp();
-        if (!status?.permissions || !status.defaultSmsApp) return;
+      try {
+        const { isNativeSmsApp, getSmsStatus, requestSmsPermissions } =
+          await import("@/lib/native-sms");
+        if (isNativeSmsApp()) {
+          let status = await getSmsStatus();
+          if (!status?.permissions) status = await requestSmsPermissions();
+          if (!status?.permissions) {
+            setPermissionError(true);
+            return;
+          }
+        }
+      } catch {
+        setPermissionError(true);
+        return;
       }
     }
     setAutoOn(on);
@@ -40,6 +49,11 @@ function AutoToggle() {
         Auto
       </span>
       <Switch checked={autoOn} onCheckedChange={(on) => void changeAuto(on)} label="Automatic replies" />
+      {permissionError ? (
+        <span className="text-xs text-destructive" role="status">
+          Allow SMS permissions before enabling automatic replies.
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -47,9 +61,10 @@ function AutoToggle() {
 export function EchoApp() {
   const [tab, setTab] = useState<Tab>("inbox");
   const [contactId, setContactId] = useState<string | null>(null);
+  const [smsBridgeError, setSmsBridgeError] = useState(false);
 
   useEffect(() => {
-    void startNativeSmsBridge();
+    void startNativeSmsBridge().catch(() => setSmsBridgeError(true));
     return () => {
       void stopNativeSmsBridge();
     };
@@ -81,7 +96,9 @@ export function EchoApp() {
         </nav>
         <div className="mt-auto border-t border-border p-4">
           <AutoToggle />
-          <p className="mt-2 text-xs text-muted-foreground">Adds the matching reply as soon as a text comes in.</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Sends a matched reply when you ask Cue to check a message.
+          </p>
         </div>
       </aside>
 
@@ -90,26 +107,33 @@ export function EchoApp() {
           <h1 className="font-display text-3xl leading-none">Cue</h1>
           <AutoToggle />
         </header>
-        <main className="min-h-0 flex-1 overflow-hidden">
-          {tab === "inbox" ? (
-            <InboxView
-              contactId={contactId}
-              onSelect={setContactId}
-              onEditReplies={() => setTab("replies")}
-            />
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {smsBridgeError ? (
+            <p className="border-b border-border bg-card px-4 py-2 text-sm text-destructive" role="alert">
+              Cue could not load incoming Android texts. Check SMS access on the Link page.
+            </p>
           ) : null}
-          {tab === "replies" ? <RulesView /> : null}
-          {tab === "people" ? (
-            <PeopleView
-              onOpenThread={(id) => {
-                setContactId(id);
-                setTab("inbox");
-              }}
-            />
-          ) : null}
-          {tab === "link" ? (
-            <LinkView onEditReplies={() => setTab("replies")} onOpenPeople={() => setTab("people")} />
-          ) : null}
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {tab === "inbox" ? (
+              <InboxView
+                contactId={contactId}
+                onSelect={setContactId}
+                onEditReplies={() => setTab("replies")}
+              />
+            ) : null}
+            {tab === "replies" ? <RulesView /> : null}
+            {tab === "people" ? (
+              <PeopleView
+                onOpenThread={(id) => {
+                  setContactId(id);
+                  setTab("inbox");
+                }}
+              />
+            ) : null}
+            {tab === "link" ? (
+              <LinkView onEditReplies={() => setTab("replies")} onOpenPeople={() => setTab("people")} />
+            ) : null}
+          </div>
         </main>
         <nav className="grid grid-cols-4 border-t border-border pb-safe md:hidden" aria-label="Sections">
           {TABS.map((item) => {

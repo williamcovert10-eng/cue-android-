@@ -6,7 +6,6 @@ import { useEcho } from "@/lib/echo/store";
 import {
   getSmsStatus,
   isNativeSmsApp,
-  requestDefaultSmsApp,
   requestSmsPermissions,
 } from "@/lib/native-sms";
 
@@ -27,17 +26,27 @@ export function LinkView({
     defaultSmsApp: boolean;
     permissions: boolean;
   } | null>(null);
+  const [smsError, setSmsError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isNativeSmsApp()) return;
-    void getSmsStatus().then(setSmsStatus);
+    void getSmsStatus()
+      .then(setSmsStatus)
+      .catch(() => setSmsError("Could not check Android SMS permissions."));
   }, []);
 
   async function prepareSms() {
-    let status = await getSmsStatus();
-    if (!status?.permissions) status = await requestSmsPermissions();
-    if (!status?.defaultSmsApp) status = await requestDefaultSmsApp();
-    setSmsStatus(status);
+    setSmsError(null);
+    try {
+      let status = await getSmsStatus();
+      if (!status?.permissions) status = await requestSmsPermissions();
+      setSmsStatus(status);
+      if (!status?.permissions) {
+        setSmsError("Allow SMS permissions in Android settings to receive and send texts with Cue.");
+      }
+    } catch {
+      setSmsError("Could not enable SMS. Check Cue's permissions in Android settings and try again.");
+    }
   }
 
   const contactId =
@@ -76,15 +85,18 @@ export function LinkView({
               <p className="mt-1 text-sm text-pretty text-muted-foreground">
                 {smsStatus?.permissions ? "SMS permissions enabled." : "SMS permissions are not enabled."}
                 {" "}
-                {smsStatus?.defaultSmsApp ? "Cue is the default SMS app." : "Cue is not the default SMS app."}
+                {smsStatus?.defaultSmsApp
+                  ? "Cue is the default SMS app."
+                  : "Keep your current Messages app as default; Cue handles text SMS only, not MMS."}
               </p>
+              {smsError ? <p className="mt-2 text-sm text-destructive">{smsError}</p> : null}
               <Button className="mt-3" variant="secondary" onClick={() => void prepareSms()}>
-                Set up SMS
+                Enable SMS
               </Button>
             </>
           ) : (
             <p className="mt-1 text-sm text-pretty text-muted-foreground">
-              Direct SMS sending is available only in the Android app.
+              Direct text SMS is available only in the Android app. MMS is not supported.
             </p>
           )}
         </section>

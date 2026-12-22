@@ -1,26 +1,18 @@
-# Cue project status — 22 December 2026
+# Cue project status
 
-## Preserved project foundation
-- Existing Cue web/PWA interface and source code are retained.
-- Existing inbox, replies/rules, people, contact import, and link/settings workflows are retained.
-- Context-aware interpretation routes incoming text to an existing saved reply; it does not invent a new reply.
-- Existing Android SMS integration contract is retained in `android/README.md`.
-- Newer mobile and desktop screenshots from the context-update archive are included.
+## Implemented
+- The Cue web/PWA interface and local demo workflows are retained.
+- Automatic replies default to OFF, including after migration from older saved settings.
+- The Android app requests SMS permissions, receives SMS text messages, and can send multipart text messages through Android's `SmsManager`.
+- Incoming messages are de-duplicated and queued for the Cue interface; when Cue is the default SMS app, incoming SMS is also written to Android's SMS provider.
+- GitHub Actions builds and uploads an installable debug APK.
 
-## Safety correction completed
-- Automatic replies now default to OFF in fresh sample state.
-- Persisted settings are migrated once from the older storage version and automation is reset OFF.
-- Fallback replies remain OFF by default.
-- A regression test verifies the default OFF state.
+## Not ready to rely on for live messaging
+- Cue is not a complete default messaging app. MMS is unsupported; keep the phone's existing Messages app as default.
+- No on-device carrier test has verified SMS receive/send on the target Motorola phone.
+- Delivery reports, explicit dual-SIM selection, SMS-provider synchronization beyond inbound SMS, and a production-signed APK are not implemented.
+- Automatic replies are not triggered by incoming native SMS. Do not enable Auto for unattended use; per-contact opt-in, quiet hours, block lists, cooldowns, and loop protection are still needed.
+- The Android permissions and SMS role behavior still need review against the target device and current Play policy before any store release.
 
-## Not yet implemented / not yet verified
-- Native Android application module and Kotlin SMS implementation.
-- Android default-SMS role request and complete SMS/MMS delivery/storage workflows.
-- Real carrier SMS receive/send, dual-SIM handling, delivery reports, and provider synchronization.
-- Native-to-web bridge with strict approval enforcement.
-- Optional communication-style learning (reply length, wording, tone, contact-specific patterns, and when not to respond).
-- On-device build, install, and real-device testing on the Motorola phone.
-- Signed release APK/AAB.
-
-## Next development milestone
-Build the native Android shell and implement the SMS role, inbound message persistence, and approved outbound SMS path. Keep the web/PWA as the hybrid UI layer. Do not label Cue as a working SMS app until the Android messaging workflows and safety checks pass device testing.
+## Next milestone
+Install the debug APK on the target phone and verify permission prompts, inbound SMS, approved outbound SMS, and behavior with the existing default Messages app. Complete MMS and safety controls before presenting Cue as a default SMS app or enabling unattended replies.

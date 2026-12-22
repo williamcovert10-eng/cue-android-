@@ -9,27 +9,27 @@ Cue is a conversation-aware SMS assistant. This project preserves the existing C
 - The existing web/PWA interface and local demo workflows are included.
 - Conversational intent reading uses recent conversation context (up to eight messages) and only selects a saved reply when the match is clear.
 - AI interpretation is a suggestion/routing layer; it does not independently invent or send a message.
-- The current browser build is not itself an Android SMS application and cannot receive or send SMS in the background.
-- The Android shell can package the Cue interface, but live SMS still needs to be completed and tested on a real Android device. See `android-contract.md`.
+- The Android app can receive SMS text messages and send a selected reply after SMS permissions are granted.
+- Keep your usual Messages app as the Android default. Cue does not support MMS and is not a replacement default messaging app.
+- The Android APK is a debug build; real-device installation and carrier SMS testing are still required.
 
 ## Run locally
 
 Requires Node.js and npm. Run `npm ci`, then `npm run dev`.
 
-## Download the Android app
+## Build or download the Android app
 
-The Android project can produce an installable debug APK. In GitHub, open the
-repository's **Actions** tab, run **Build Android APK**, then download the
-`Cue-Android-debug` artifact from the completed workflow run. Extract the
+Run `npm ci`, then `npm run android:assemble`. The installable debug APK is
+written to `android/app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions
+also uploads this APK as a 30-day `Cue-Android-debug` artifact. Extract the
 artifact and install `app-debug.apk` on an Android device. Android may ask you
 to allow installation from the browser or file manager used to open it.
 
-This debug APK is not a Play Store release. SMS permissions, the default SMS
-app role, carrier sending, and message storage still require testing on a
-physical Android device before relying on Cue for live SMS.
+This debug APK is not a Play Store release. Keep automatic replies off until
+you have tested carrier SMS receive/send on your phone.
 
 ## Safety defaults
 
-Keep AI-generated or semantically inferred responses in an approval state by default. Automatic sending should require an explicit per-contact or per-rule opt-in, with quiet hours, block list, duplicate suppression, and a clear master switch. Never send when intent is ambiguous or when the proposed reply would disclose sensitive or unknown information.
+Automatic replies default to OFF. Cue is not ready for unattended replies; per-contact opt-in, quiet hours, block lists, cooldowns, and loop prevention still need implementation and device testing. AI interpretation only selects a saved reply and must not invent or send a response.
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current implementation checklist and verified/unverified work.

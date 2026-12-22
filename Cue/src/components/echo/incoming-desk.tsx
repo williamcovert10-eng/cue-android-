@@ -44,6 +44,7 @@ export function IncomingDesk({
   const [busy, setBusy] = useState<"match" | "read" | null>(null);
   const [status, setStatus] = useState<DeskStatus>({ kind: "idle" });
   const [copied, setCopied] = useState(false);
+  const [sentWithCue, setSentWithCue] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -64,6 +65,7 @@ export function IncomingDesk({
 
   async function sendHit(hit: MatchHit) {
     if (!contact) return;
+    setSentWithCue(false);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (autoOn) {
       setBusy("match");
@@ -73,6 +75,7 @@ export function IncomingDesk({
     if (autoOn && isNativeSmsApp()) {
       try {
         await sendNativeSms(contact.phone, hit.reply);
+        setSentWithCue(true);
       } catch (error) {
         setStatus({
           kind: "error",
@@ -97,6 +100,7 @@ export function IncomingDesk({
   async function runMatch(text?: string) {
     const body = (text ?? draft).trim();
     if (!body || !contact || busy) return;
+    setSentWithCue(false);
     addMessage({ contactId, direction: "in", body, auto: false, ruleName: null });
     const hit = matchMessage(body, contactId, rules, { on: fallbackOn, reply: fallbackReply });
     if (!hit) {
@@ -113,6 +117,7 @@ export function IncomingDesk({
 
   async function readIt() {
     if (!contact || status.kind !== "miss" || busy) return;
+    setSentWithCue(false);
     setBusy("read");
     setStatus({ kind: "idle" });
     try {
@@ -199,6 +204,14 @@ export function IncomingDesk({
     setBusy("match");
     try {
       await sendNativeSms(contact.phone, reply);
+      setSentWithCue(true);
+      addMessage({
+        contactId,
+        direction: "out",
+        body: reply,
+        auto: false,
+        ruleName: ready?.name ?? null,
+      });
       setStatus({ kind: "sent", hit: ready ?? { name: "Reply", reply, ruleId: null, kind: "rule" } });
     } catch (error) {
       setStatus({
@@ -300,13 +313,23 @@ export function IncomingDesk({
               <Button variant="secondary" onClick={() => void copyReply(ready.reply)}>
                 {copied ? "Copied" : "Copy reply"}
               </Button>
-              <Button variant="secondary" onClick={() => openInMessages(contact.phone, ready.reply)}>
-                Open in Messages
-              </Button>
-              {isNativeSmsApp() ? (
-                <Button onClick={() => void sendReplyFromCue(ready.reply)} disabled={busy !== null}>
-                  Send with Cue
+              {!sentWithCue ? (
+                <Button variant="secondary" onClick={() => openInMessages(contact.phone, ready.reply)}>
+                  Open in Messages
                 </Button>
+              ) : null}
+              {isNativeSmsApp() ? (
+                <Button
+                  onClick={() => void sendReplyFromCue(ready.reply)}
+                  disabled={busy !== null || sentWithCue}
+                >
+                  {sentWithCue ? "Sent by Cue" : "Send with Cue"}
+                </Button>
+              ) : null}
+              {sentWithCue ? (
+                <p className="w-full text-xs text-muted-foreground">
+                  Android accepted the text; carrier delivery is not confirmed.
+                </p>
               ) : null}
             </div>
           </div>

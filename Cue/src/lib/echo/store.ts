@@ -5,9 +5,11 @@ import { seedData } from "@/lib/echo/seed";
 import type { Contact, DeskData, Message, Rule } from "@/lib/echo/types";
 
 type NewMessage = {
+  id?: string;
   contactId: string;
   direction: "in" | "out";
   body: string;
+  at?: number;
   auto?: boolean;
   ruleName?: string | null;
 };
@@ -39,13 +41,13 @@ export const useEcho = create<EchoState>()(
     (set, get) => ({
       ...seedData(),
       addMessage: (input) => {
-        const id = newId("m");
+        const id = input.id ?? newId("m");
         const message: Message = {
           id,
           contactId: input.contactId,
           direction: input.direction,
           body: input.body,
-          at: Date.now(),
+          at: input.at ?? Date.now(),
           auto: Boolean(input.auto),
           ruleName: input.ruleName ?? null,
         };

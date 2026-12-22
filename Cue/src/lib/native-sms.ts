@@ -12,12 +12,12 @@ type InboundSms = {
   address: string;
   body: string;
   receivedAt: number;
+  nativeId?: string;
 };
 
 type CueSmsPlugin = {
   status(): Promise<SmsStatus>;
   requestPermissions(): Promise<SmsStatus>;
-  requestDefaultSmsApp(): Promise<SmsStatus>;
   sendText(options: { address: string; body: string }): Promise<{ sent: boolean }>;
   getInbox(): Promise<{ messages: InboundSms[] }>;
   addListener(
@@ -42,16 +42,10 @@ export async function requestSmsPermissions(): Promise<SmsStatus | null> {
   return CueSms.requestPermissions();
 }
 
-export async function requestDefaultSmsApp(): Promise<SmsStatus | null> {
-  if (!isNativeSmsApp()) return null;
-  return CueSms.requestDefaultSmsApp();
-}
-
 export async function sendNativeSms(address: string, body: string): Promise<boolean> {
   if (!isNativeSmsApp()) return false;
   const status = await getSmsStatus();
   if (!status?.permissions) throw new Error("SMS permissions are not enabled.");
-  if (!status.defaultSmsApp) throw new Error("Cue is not the default SMS app.");
   await CueSms.sendText({ address, body });
   return true;
 }
@@ -66,8 +60,15 @@ let listenerHandle: PluginListenerHandle | null = null;
 
 export async function startNativeSmsBridge() {
   if (!isNativeSmsApp() || listenerHandle) return;
-  listenerHandle = await CueSms.addListener("smsReceived", receiveNativeSms);
-  await syncNativeInbox();
+  const handle = await CueSms.addListener("smsReceived", receiveNativeSms);
+  listenerHandle = handle;
+  try {
+    await syncNativeInbox();
+  } catch (error) {
+    await handle.remove();
+    listenerHandle = null;
+    throw error;
+  }
 }
 
 export async function stopNativeSmsBridge() {
@@ -92,15 +93,21 @@ function receiveNativeSms(inbound: InboundSms) {
   if (!contact) return;
 
   const at = Number.isFinite(inbound.receivedAt) ? inbound.receivedAt : Date.now();
-  const alreadyStored = useEcho
-    .getState()
-    .messages.some((message) => message.direction === "in" && message.at === at && message.body === inbound.body);
+  const alreadyStored = useEcho.getState().messages.some(
+    (message) =>
+      message.direction === "in" &&
+      message.contactId === contact?.id &&
+      message.at === at &&
+      message.body === inbound.body,
+  );
   if (alreadyStored) return;
 
   useEcho.getState().addMessage({
+    id: inbound.nativeId ? `sms:${inbound.nativeId}` : undefined,
     contactId: contact.id,
     direction: "in",
     body: inbound.body,
+    at,
     auto: false,
   });
 }
